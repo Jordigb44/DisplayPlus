@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag de la release (ej. v1.1.2)'
+        required: true
+        default: ''
 
 permissions:
   contents: write
@@ -15,6 +21,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - name: Build release
         run: |
@@ -33,10 +41,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            gh release upload "${GITHUB_REF_NAME}" "build/Display%2B.dmg" --clobber
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "build/Display%2B.dmg" --clobber
           else
-            gh release create "${GITHUB_REF_NAME}" "build/Display%2B.dmg" \
-              --title "Display+ ${GITHUB_REF_NAME}" \
+            gh release create "$TAG" "build/Display%2B.dmg" \
+              --title "Display+ $TAG" \
               --generate-notes
           fi
