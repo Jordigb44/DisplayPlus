@@ -5,6 +5,7 @@
 # **Display+**
 
 **Control de monitores desde la barra de menús para macOS**
+
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](License)
 [![Platform](https://img.shields.io/badge/Platform-macOS-000000?logo=apple&logoColor=white)](https://developer.apple.com/macos/)
 [![Swift](https://img.shields.io/badge/Swift-6-orange.svg)](https://www.swift.org/)
