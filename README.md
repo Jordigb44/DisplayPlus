@@ -203,4 +203,12 @@ Sources/
 
 ## Licencia
 
-Código de ejemplo/uso personal. Las APIs privadas utilizadas (`DisplayServices`, `IOAVService`, `CoreDisplay`) no forman parte del SDK público y pueden cambiar o dejar de funcionar en futuras versiones de macOS.
+Display+ está licenciado bajo **Creative Commons Atribución-NoComercial 4.0 Internacional (CC BY-NC 4.0)**.
+
+- ✅ **Puedes** usar, modificar y distribuir el software.
+- ❌ **No comercial**: está prohibida cualquier uso con fines comerciales.
+- ✅ **Atribución obligatoria**: al usar o redistribuir, debes nombrar a **Jordi Guix** como autor y mantener el aviso de licencia.
+
+Ver el texto completo en el archivo [LICENSE](LICENSE).
+
+> Nota: las APIs privadas utilizadas (`DisplayServices`, `IOAVService`, `CoreDisplay`) no forman parte del SDK público y pueden cambiar o dejar de funcionar en futuras versiones de macOS.
