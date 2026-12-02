@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish DMG
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build release
+        run: |
+          swift build -c release
+          ./build.sh release
+
+      - name: Create DMG
+        run: |
+          mkdir -p build/dmg-staging/Contents/MacOS build/dmg-staging/Contents/Resources
+          cp build/Display+.app/Contents/MacOS/DisplayPlus build/dmg-staging/Contents/MacOS/
+          cp build/Display+.app/Contents/Info.plist build/dmg-staging/Contents/
+          cp build/Display+.app/Contents/Resources/* build/dmg-staging/Contents/Resources/
+          hdiutil create -volname "Display+" -srcfolder build/dmg-staging -ov -format UDZO build/Display%2B.dmg
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" build/Display%2B.dmg \
+            --title "Display+ ${GITHUB_REF_NAME}" \
+            --generate-notes
