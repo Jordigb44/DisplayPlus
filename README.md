@@ -33,7 +33,7 @@
 - **Ventana principal** con header persistente y tarjetas por tema (Brillo, Resolución, Confort, Organización, DDC/CI).
 - **Renombrado de pantallas** desde el menú, sidebar, ventana principal o panel flotante.
 - **HUD flotante** con nombre, valor, acción y mecanismo activo.
-- **Icono de barra** con temperatura de color según brillo (azul frío → naranja cálido).
+- Icono de barra que muestra el estado de la pantalla principal (principal, duplicada, en negro, sin señal).
 - **Panel de control flotante** con secciones rápidas.
 - **Ajustes** con pestañas (**General**, **DDC/CI**, **Atajos**, **Presets**, **Diagnóstico**).
 

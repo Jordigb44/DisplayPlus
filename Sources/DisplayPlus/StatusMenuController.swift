@@ -84,14 +84,8 @@ final class StatusMenuController: NSObject {
         } else {
             symbolName = "display"
         }
-        let display = displays.first(where: { $0.isMain }) ?? displays.first
-        if let display, !(displays.count > 0 && displays.allSatisfy(\.blackout)) {
-            button.image = heatImage(for: display.brightness)
-            button.image?.isTemplate = false
-        } else {
-            button.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "Display+")
-            button.image?.isTemplate = true
-        }
+        button.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "Display+")
+        button.image?.isTemplate = true
 
         if AppSettings.shared.menuBarPercentage,
            let display = displays.first(where: { $0.isMain }) ?? displays.first {
@@ -106,38 +100,6 @@ final class StatusMenuController: NSObject {
         } else {
             button.toolTip = "Display+ — no se detectaron pantallas"
         }
-    }
-
-    /// Heat-style status icon: cold blue at low brightness, warm orange at high.
-    private func heatImage(for brightness: Double) -> NSImage {
-        let size = NSSize(width: 22, height: 22)
-        let image = NSImage(size: size, flipped: false) { _ in
-            let t = min(1, max(0, brightness))
-            let low = NSColor(calibratedRed: 0.16, green: 0.36, blue: 0.95, alpha: 1)
-            let high = NSColor(calibratedRed: 1.0, green: 0.5, blue: 0.12, alpha: 1)
-            let color = NSColor(
-                red: low.redComponent + (high.redComponent - low.redComponent) * t,
-                green: low.greenComponent + (high.greenComponent - low.greenComponent) * t,
-                blue: low.blueComponent + (high.blueComponent - low.blueComponent) * t,
-                alpha: 1
-            )
-            let rect = NSRect(origin: .zero, size: size)
-            color.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6).fill()
-            if let symbol = NSImage(systemSymbolName: "display", accessibilityDescription: nil) {
-                let symbolSize = NSSize(width: 13, height: 13)
-                let symbolRect = NSRect(
-                    x: (size.width - symbolSize.width) / 2,
-                    y: (size.height - symbolSize.height) / 2,
-                    width: symbolSize.width,
-                    height: symbolSize.height
-                )
-                symbol.draw(in: symbolRect)
-            }
-            return true
-        }
-        image.isTemplate = false
-        return image
     }
 
     private func updateTitleTimer(enabled: Bool) {
