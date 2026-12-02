@@ -35,4 +35,5 @@ jobs:
         run: |
           gh release create "${GITHUB_REF_NAME}" build/Display%2B.dmg \
             --title "Display+ ${GITHUB_REF_NAME}" \
-            --generate-notes
+            --generate-notes \
+            --clobber
