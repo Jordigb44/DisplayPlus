@@ -156,7 +156,7 @@ Guía rápida completa en [`docs/tutorial.md`](docs/tutorial.md).
 
 Resumen:
 
-1. Compila (`./build.sh release`) o descarga el **`.dmg`** desde [GitHub Releases](https://github.com/Jordigb44/Display+/releases).
+1. Compila (`./build.sh release`) o descarga el **`.dmg`** desde [GitHub Releases](https://github.com/Jordigb44/DisplayPlus/releases).
 2. Al arrancar aparece el icono `display` en la barra de menús.
 3. **Clic izquierdo**: menú de pantallas con sliders, resolución, **Más opciones**, presets, herramientas.
 4. **Clic derecho**: menú rápido (conexión, apariencia, actualizaciones, consola…).

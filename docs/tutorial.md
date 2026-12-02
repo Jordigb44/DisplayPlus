@@ -11,7 +11,7 @@ Guía rápida para usar **Display+**, la utilidad nativa de macOS para controlar
 
 1. **Compila o descarga** la app:
    - Desde el repositorio: `./build.sh release` y luego `open "build/Display+.app"`.
-   - O descarga el último **`.dmg`** desde las [versiones de GitHub Releases](https://github.com/Jordigb44/Display+/releases).
+   - O descarga el último **`.dmg`** desde las [versiones de GitHub Releases](https://github.com/Jordigb44/DisplayPlus/releases).
 
 2. **Al arrancar** aparece un icono `display` en la barra de menús.
 
