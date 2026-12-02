@@ -9,7 +9,7 @@
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY-NC_4.0-lightgrey.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-macOS-000000?logo=apple&logoColor=white)](https://developer.apple.com/macos/)
 [![Swift](https://img.shields.io/badge/Swift-6-orange.svg)](https://www.swift.org/)
-[![macOS](https://img.shields.io/badge/macOS-14%2B-999999?logo=apple&logoColor=white)](#requisitos)
+![macOS](https://img.shields.io/badge/macOS-14%2B-999999?logo=apple&logoColor=white)
 
 *Utilidad nativa de macOS para controlar brillo, contraste, resolución, presets, apariencia y organización de tus monitores desde la barra de menús — inspirada en [BetterDisplay](https://github.com/waydabber/BetterDisplay).*
 
