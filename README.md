@@ -115,7 +115,7 @@ Display+ está licenciado bajo **Creative Commons Atribución-NoComercial 4.0 In
 - ❌ **No comercial**: está prohibida cualquier uso con fines comerciales.
 - ✅ **Atribución obligatoria**: al usar o redistribuir, debes nombrar a **Jordi Guix** como autor y mantener el aviso de licencia.
 
-Ver el texto completo en el archivo [LICENSE](LICENSE).
+Ver el texto completo en el archivo [LICENSE](LICENSE). La versión en línea está en: https://jordigb44.github.io/DisplayPlus/license.html
 
 > Nota: las APIs privadas utilizadas (`DisplayServices`, `IOAVService`, `CoreDisplay`) no forman parte del SDK público y pueden cambiar o dejar de funcionar en futuras versiones de macOS.
 
