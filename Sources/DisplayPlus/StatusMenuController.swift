@@ -765,7 +765,14 @@ final class StatusMenuController: NSObject {
         let main = actionItem("Hacer pantalla principal", action: #selector(setAsMainFromMenu(_:)))
         main.representedObject = display
         main.state = display.isMain ? .on : .off
-        main.isEnabled = !display.isMain
+        main.isEnabled = !display.isMain && !display.isMirrored
+        if display.isMirrored {
+            main.toolTip = "Deja de duplicar esta pantalla antes de asignarla como principal"
+        } else if display.isMain {
+            main.toolTip = "Esta pantalla ya es la principal"
+        } else {
+            main.toolTip = "Mueve \(display.displayName) al origen (0,0) y la convierte en la pantalla principal"
+        }
         menu.addItem(main)
 
         menu.addItem(.separator())

@@ -547,7 +547,8 @@ private struct DisplayDetailView: View {
                     } label: {
                         Label("Hacer principal", systemImage: "star")
                     }
-                    .disabled(display.isMain)
+                    .disabled(display.isMain || display.isMirrored)
+                    .help(display.isMirrored ? "Deja de duplicar esta pantalla antes de asignarla como principal" : "Mueve \(display.displayName) al origen (0,0) y la convierte en la pantalla principal")
 
                     if display.isMirrored {
                         Button {

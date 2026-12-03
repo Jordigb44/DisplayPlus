@@ -344,7 +344,8 @@ private struct MenuDisplayRow: View {
                         renameText = display.displayName
                     }
                     Button("Pantalla principal") { manager.setAsMain(display) }
-                        .disabled(display.isMain)
+                        .disabled(display.isMain || display.isMirrored)
+                        .help(display.isMirrored ? "Deja de duplicar esta pantalla antes de asignarla como principal" : "Asignar como pantalla principal")
                     Button("Duplicar en la principal") {
                         if let main = manager.displays.first(where: { $0.isMain && $0.id != display.id }) {
                             manager.mirror(display, to: main)
