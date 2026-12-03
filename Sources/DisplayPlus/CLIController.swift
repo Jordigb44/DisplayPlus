@@ -4,8 +4,9 @@ import Foundation
 
 /// Controlador de línea de comandos para Display+.
 ///
-/// Cuando se pasa algún argumento de CLI al lanzamiento, la app ejecuta la
-/// acción solicitada y termina sin abrir la interfaz gráfica.
+/// Cuando se pasa algún argumento de CLI, la app aplica el cambio directamente
+/// (creando sus propias capas de atenuación si es control por software) y
+/// termina sin abrir la interfaz gráfica.
 @MainActor
 final class CLIController {
     static let shared = CLIController()
@@ -13,24 +14,31 @@ final class CLIController {
     private init() {}
 
     /// Ejecuta el comando CLI indicado por los argumentos.
-    /// Devuelve `true` si se reconoció y ejecutó un comando (la app debe
-    /// terminar tras ello), `false` si no hay argumentos de CLI.
+    /// Devuelve `true` si se reconoció y ejecutó un comando.
     func run(arguments: [String]) -> Bool {
         guard arguments.count > 1 else { return false }
 
         let command = arguments[1]
         let args = Array(arguments.dropFirst(2))
+        var userInfo: [String: Any] = ["command": command]
 
         switch command {
         // MARK: - Información
         case "--help", "-h":
             printHelp()
+            return true
 
         case "--status", "-s":
             printStatus()
+            return true
 
         case "--list-displays", "-l":
             printDisplays()
+            return true
+
+        case "--diagnostics":
+            print(DisplayManager.shared.diagnosticsText())
+            return true
 
         // MARK: - Brillo
         case "--set-brightness":
@@ -38,7 +46,7 @@ final class CLIController {
                let value = Double(args[1]),
                let display = findDisplay(by: args[0]) {
                 DisplayManager.shared.setBrightness(display, value)
-                print("Brillo de \(display.displayName) establecido a \(Int(value * 100))%")
+                printBrightnessResult(display: display, value: value, action: "establecido")
             } else {
                 print("Uso: DisplayPlus --set-brightness <pantalla|id> <0..1>")
             }
@@ -46,7 +54,9 @@ final class CLIController {
         case "--set-all-brightness":
             if args.count >= 1, let value = Double(args[0]) {
                 DisplayManager.shared.setAllBrightness(value)
-                print("Brillo de todas las pantallas establecido a \(Int(value * 100))%")
+                for display in DisplayManager.shared.displays {
+                    printBrightnessResult(display: display, value: value, action: "establecido")
+                }
             } else {
                 print("Uso: DisplayPlus --set-all-brightness <0..1>")
             }
@@ -57,9 +67,10 @@ final class CLIController {
                let display = findDisplay(by: args[0]) {
                 let next = max(0, min(1, display.brightness + delta))
                 DisplayManager.shared.setBrightness(display, next)
-                print("Brillo de \(display.displayName): \(Int(next * 100))% (ajustó \(Int(delta * 100)) %)")
+                printBrightnessResult(display: display, value: next, action: "ajustó \(Int(delta * 100)) %")
             } else {
                 print("Uso: DisplayPlus --ajustar-brillo <pantalla|id> <-0.05|0.05|...>")
+                print("  Ejemplo: --ajustar-brillo \"PHL 243V7\" -0.05   (bajar 5 %)")
             }
 
         case "--ajustar-todo-el-brillo":
@@ -69,15 +80,19 @@ final class CLIController {
                     DisplayManager.shared.setBrightness(display, next)
                 }
                 print("Brillo de todas las pantallas ajustó \(Int(delta * 100)) %")
+                if DisplayManager.shared.displays.allSatisfy({ $0.brightnessKind == .software }) {
+                    print("⚠️  Control por SOFTWARE: usa una capa de atenuación sobre la pantalla.")
+                }
             } else {
                 print("Uso: DisplayPlus --ajustar-todo-el-brillo <-0.05|0.05|...>")
+                print("  Ejemplo: --ajustar-todo-el-brillo -0.05   (bajar 5 % en todas)")
             }
 
         case "--brillo-mas":
             if args.count >= 1, let display = findDisplay(by: args[0]) {
                 let next = max(0, min(1, display.brightness + 0.05))
                 DisplayManager.shared.setBrightness(display, next)
-                print("Brillo de \(display.displayName): \(Int(next * 100))% (subió 5 %)")
+                printBrightnessResult(display: display, value: next, action: "subió 5 %")
             } else {
                 print("Uso: DisplayPlus --brillo-mas <pantalla|id>")
             }
@@ -86,7 +101,7 @@ final class CLIController {
             if args.count >= 1, let display = findDisplay(by: args[0]) {
                 let next = max(0, min(1, display.brightness - 0.05))
                 DisplayManager.shared.setBrightness(display, next)
-                print("Brillo de \(display.displayName): \(Int(next * 100))% (bajó 5 %)")
+                printBrightnessResult(display: display, value: next, action: "bajó 5 %")
             } else {
                 print("Uso: DisplayPlus --brillo-menos <pantalla|id>")
             }
@@ -97,6 +112,9 @@ final class CLIController {
                 DisplayManager.shared.setBrightness(display, next)
             }
             print("Brillo de todas las pantallas subió 5 %")
+            if DisplayManager.shared.displays.allSatisfy({ $0.brightnessKind == .software }) {
+                print("⚠️  Control por SOFTWARE: usa una capa de atenuación sobre la pantalla.")
+            }
 
         case "--todo-el-brillo-menos":
             for display in DisplayManager.shared.displays {
@@ -104,6 +122,9 @@ final class CLIController {
                 DisplayManager.shared.setBrightness(display, next)
             }
             print("Brillo de todas las pantallas bajó 5 %")
+            if DisplayManager.shared.displays.allSatisfy({ $0.brightnessKind == .software }) {
+                print("⚠️  Control por SOFTWARE: usa una capa de atenuación sobre la pantalla.")
+            }
 
         // MARK: - Dimming
         case "--set-dimming":
@@ -160,16 +181,20 @@ final class CLIController {
             DisplayManager.shared.sleepDisplays()
             print("Pantallas durmiendo")
 
-        case "--diagnostics":
-            print(DisplayManager.shared.diagnosticsText())
-
         default:
             print("Comando desconocido: \(command)")
             print("Usa 'DisplayPlus --help' para ver los comandos disponibles.")
         }
 
-        // Terminar el proceso inmediatamente para que no se abra la UI.
-        exit(0)
+        // Escribir el comando a un archivo para que la instancia en ejecución lo aplique.
+        let fileURL = URL(fileURLWithPath: "/tmp/DisplayPlusCLICommand.json")
+        if let jsonData = try? JSONSerialization.data(withJSONObject: userInfo) {
+            try? jsonData.write(to: fileURL)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            exit(0)
+        }
+        RunLoop.main.run()
         return true
     }
 
@@ -263,6 +288,17 @@ final class CLIController {
         }
 
         return nil
+    }
+
+    // MARK: - Helpers
+
+    private func printBrightnessResult(display: DisplayState, value: Double, action: String) {
+        let pct = Int(value * 100)
+        if display.brightnessKind == .software {
+            print("⚠️  Brillo de \(display.displayName): \(pct)% (\(action)) — control por SOFTWARE (capa de atenuación, no brillo del hardware)")
+        } else {
+            print("Brillo de \(display.displayName): \(pct)% (\(action)) — \(display.brightnessKind.label)")
+        }
     }
 }
 

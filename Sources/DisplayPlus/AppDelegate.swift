@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var mainWindow: NSWindow?
     private var settingsWindow: NSWindow?
     private var controlPanel: NSPanel?
+    private var cliCheckTimer: Timer?
     private var cancellables = Set<AnyCancellable>()
     private var hotKeysSuspended = false
 
@@ -96,6 +97,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Task {
                     await AutoUpdater.shared.checkForUpdates()
                 }
+            }
+        }
+
+        // Timer para comprobar comandos CLI escritos en archivo (comunicación entre procesos)
+        cliCheckTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+            Task {
+                await self.checkCLICommandFile()
             }
         }
     }
@@ -591,5 +599,90 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openDisplayPreferences() {
         DisplayManager.shared.openDisplaysPreferences()
+    }
+
+    // MARK: - CLI command handling (comunicación entre procesos)
+
+    @MainActor
+    private func checkCLICommandFile() {
+        let fileURL = URL(fileURLWithPath: "/tmp/DisplayPlusCLICommand.json")
+        guard FileManager.default.fileExists(atPath: fileURL.path),
+              let data = try? Data(contentsOf: fileURL),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let command = json["command"] as? String else {
+            return
+        }
+        try? FileManager.default.removeItem(at: fileURL)
+        Task {
+            await self.handleCLICommand(command, userInfo: json)
+        }
+    }
+
+    @MainActor
+    private func handleCLICommand(_ command: String, userInfo: [String: Any]) {
+        func displayByID(_ id: Int) -> DisplayState? {
+            DisplayManager.shared.displays.first { $0.id == CGDirectDisplayID(id) }
+        }
+
+        switch command {
+        case "set_brightness":
+            if let id = userInfo["displayID"] as? Int,
+               let value = userInfo["value"] as? Double,
+               let display = displayByID(id) {
+                DisplayManager.shared.setBrightness(display, value)
+            }
+        case "set_all_brightness":
+            if let value = userInfo["value"] as? Double {
+                DisplayManager.shared.setAllBrightness(value)
+            }
+        case "brillo_mas":
+            if let id = userInfo["displayID"] as? Int,
+               let display = displayByID(id) {
+                let next = max(0, min(1, display.brightness + 0.05))
+                DisplayManager.shared.setBrightness(display, next)
+            }
+        case "brillo_menos":
+            if let id = userInfo["displayID"] as? Int,
+               let display = displayByID(id) {
+                let next = max(0, min(1, display.brightness - 0.05))
+                DisplayManager.shared.setBrightness(display, next)
+            }
+        case "todo_el_brillo_mas":
+            for display in DisplayManager.shared.displays {
+                let next = max(0, min(1, display.brightness + 0.05))
+                DisplayManager.shared.setBrightness(display, next)
+            }
+        case "todo_el_brillo_menos":
+            for display in DisplayManager.shared.displays {
+                let next = max(0, min(1, display.brightness - 0.05))
+                DisplayManager.shared.setBrightness(display, next)
+            }
+        case "set_dimming":
+            if let id = userInfo["displayID"] as? Int,
+               let value = userInfo["value"] as? Double,
+               let display = displayByID(id) {
+                DisplayManager.shared.setDimming(display, value)
+            }
+        case "set_all_dimming":
+            if let value = userInfo["value"] as? Double {
+                DisplayManager.shared.setAllDimming(value)
+            }
+        case "toggle_blackout":
+            if let id = userInfo["displayID"] as? Int,
+               let display = displayByID(id) {
+                DisplayManager.shared.toggleBlackout(display)
+            }
+        case "set_all_blackout":
+            if let enabled = userInfo["enabled"] as? Bool {
+                DisplayManager.shared.setAllBlackout(enabled)
+            }
+        case "set_as_main":
+            if let id = userInfo["displayID"] as? Int,
+               let display = displayByID(id) {
+                DisplayManager.shared.setAsMain(display)
+            }
+        default:
+            break
+        }
     }
 }

@@ -88,7 +88,7 @@ final class DisplayState: ObservableObject, Identifiable {
         guard brightnessKind == .software else {
             return min(0.97, max(0, dimming))
         }
-        let brightnessDim = (1.0 - brightness) * 0.85
+        let brightnessDim = (1.0 - brightness) * 1.0
         let combined = 1.0 - (1.0 - dimming) * (1.0 - brightnessDim)
         return min(0.97, max(0, combined))
     }
