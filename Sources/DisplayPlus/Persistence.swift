@@ -29,6 +29,7 @@ final class AppSettings: ObservableObject {
         static let hotKeyBindings = "hotKeyBindings"
         static let ddcMapping = "ddcServiceMapping"
         static let displayNames = "displayNames"
+        static let autoUpdateEnabled = "autoUpdateEnabled"
     }
 
     private let defaults = UserDefaults.standard
@@ -75,6 +76,9 @@ final class AppSettings: ObservableObject {
     @Published var displayNames: [String: String] {
         didSet { guard didLoad else { return }; persistDisplayNames() }
     }
+    @Published var autoUpdateEnabled: Bool {
+        didSet { guard didLoad else { return }; defaults.set(autoUpdateEnabled, forKey: Keys.autoUpdateEnabled) }
+    }
     @Published var launchError: String?
     @Published var lastDDCError: String?
     @Published var lastHotKeyError: String?
@@ -87,7 +91,8 @@ final class AppSettings: ObservableObject {
             Keys.menuBarPercentage: false,
             Keys.showMainWindowAtLaunch: false,
             Keys.showDockIcon: true,
-            Keys.syncBrightness: true
+            Keys.syncBrightness: true,
+            Keys.autoUpdateEnabled: true
         ])
 
         launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -98,6 +103,7 @@ final class AppSettings: ObservableObject {
         showMainWindowAtLaunch = defaults.bool(forKey: Keys.showMainWindowAtLaunch)
         showDockIcon = defaults.bool(forKey: Keys.showDockIcon)
         syncBrightness = defaults.bool(forKey: Keys.syncBrightness)
+        autoUpdateEnabled = defaults.bool(forKey: Keys.autoUpdateEnabled)
 
         if let data = defaults.data(forKey: Keys.hotKeyBindings),
            let decoded = try? JSONDecoder().decode([String: HotKeyCombo].self, from: data) {

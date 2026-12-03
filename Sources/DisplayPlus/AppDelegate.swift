@@ -90,6 +90,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.showMainWindow()
             }
         }
+
+        if AppSettings.shared.autoUpdateEnabled {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                Task {
+                    await AutoUpdater.shared.checkForUpdates()
+                }
+            }
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

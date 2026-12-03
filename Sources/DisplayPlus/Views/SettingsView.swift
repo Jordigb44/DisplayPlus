@@ -68,6 +68,7 @@ struct SettingsView: View {
     @State private var diagnostics = ""
     @State private var importError: String?
     @State private var editingAction: HotKeyManager.Action?
+    @ObservedObject private var autoUpdater = AutoUpdater.shared
 
     var body: some View {
         TabView {
@@ -81,6 +82,8 @@ struct SettingsView: View {
                 .tabItem { Label("Presets", systemImage: "slider.horizontal.3") }
             diagnosticsTab
                 .tabItem { Label("Diagnóstico", systemImage: "stethoscope") }
+            updatesTab
+                .tabItem { Label("Actualizaciones", systemImage: "arrow.down.circle") }
         }
         .padding(18)
         .frame(minWidth: 580, minHeight: 480)
@@ -115,6 +118,87 @@ struct SettingsView: View {
         } message: {
             Text(importError ?? "")
         }
+    }
+
+    // MARK: - Actualizaciones
+
+    private var updatesTab: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Section {
+                Toggle("Buscar actualizaciones automáticamente", isOn: $settings.autoUpdateEnabled)
+                    .font(.headline)
+                Text("Cuando está activado, Display+ comprobará si hay una versión nueva en GitHub y te avisará para instalarla.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Divider()
+
+            Section {
+                Button {
+                    Task {
+                        await AutoUpdater.shared.checkForUpdates()
+                    }
+                } label: {
+                    HStack {
+                        if autoUpdater.isChecking {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
+                        Image(systemName: "arrow.down.circle")
+                        Text(autoUpdater.isChecking ? "Buscando…" : "Buscar actualizaciones ahora")
+                    }
+                }
+                .disabled(autoUpdater.isChecking)
+
+                if autoUpdater.updateAvailable, let latest = autoUpdater.latestVersion {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Versión \(latest) disponible")
+                            .font(.headline)
+                        if let notes = autoUpdater.releaseNotes, !notes.isEmpty {
+                            Text(notes)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(3)
+                        }
+                        Button {
+                            AutoUpdater.shared.installUpdate()
+                        } label: {
+                            HStack {
+                                if autoUpdater.isDownloading {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                }
+                                Text(autoUpdater.isDownloading ? "Instalando…" : "Instalar actualización")
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(autoUpdater.isDownloading)
+
+                        if autoUpdater.isDownloading {
+                            ProgressView(value: autoUpdater.downloadProgress)
+                                .frame(maxWidth: .infinity)
+                            Text("\(Int(autoUpdater.downloadProgress * 100))%")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        if !autoUpdater.statusMessage.isEmpty {
+                            Text(autoUpdater.statusMessage)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } else if !autoUpdater.updateAvailable && !autoUpdater.isChecking {
+                    Text("No hay actualizaciones disponibles. Tienes la versión \(AutoUpdater.shared.currentTag).")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     // MARK: - General

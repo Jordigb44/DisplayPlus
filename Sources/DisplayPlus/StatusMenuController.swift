@@ -1544,12 +1544,33 @@ final class StatusMenuController: NSObject {
 
     @objc private func checkForUpdates() {
         NSApp.activate(ignoringOtherApps: true)
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        Task {
+            await AutoUpdater.shared.checkForUpdates()
+            await showUpdateAlert()
+        }
+    }
+
+    @MainActor
+    private func showUpdateAlert() async {
+        let updater = AutoUpdater.shared
+        guard updater.updateAvailable, let latest = updater.latestVersion else {
+            let alert = NSAlert()
+            alert.messageText = "Buscar actualizaciones"
+            alert.informativeText = "Ya tienes la versión más reciente (\(updater.currentTag))."
+            alert.addButton(withTitle: "Aceptar")
+            alert.runModal()
+            return
+        }
+
         let alert = NSAlert()
-        alert.messageText = "Buscar actualizaciones"
-        alert.informativeText = "Display+ \(version) es la versión instalada.\n\nEsta compilación no tiene un canal de actualizaciones configurado."
-        alert.addButton(withTitle: "Aceptar")
-        alert.runModal()
+        alert.messageText = "Actualización disponible"
+        alert.informativeText = "Versión \(latest) lista para instalar.\n\n\(updater.releaseNotes ?? "")\n\n¿Descargar e instalar ahora?"
+        alert.addButton(withTitle: "Instalar")
+        alert.addButton(withTitle: "Cancelar")
+
+        if alert.runModal() == .alertFirstButtonReturn {
+            updater.installUpdate()
+        }
     }
 
     @objc private func showConsole() {
