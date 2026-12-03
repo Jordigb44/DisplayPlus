@@ -103,6 +103,12 @@ Display+ se puede controlar completamente desde la terminal sin abrir la interfa
 | `--list-displays`, `-l` | Listar pantallas detectadas con su ID |
 | `--set-brightness <pantalla> <0..1>` | Ajustar brillo de una pantalla |
 | `--set-all-brightness <0..1>` | Ajustar brillo de todas las pantallas |
+| `--ajustar-brillo <pantalla> <delta>` | Ajustar brillo relativo (p. ej. `-0.05`) |
+| `--ajustar-todo-el-brillo <delta>` | Ajustar brillo relativo en todas |
+| `--brillo-mas <pantalla>` | Subir brillo 5 % en una pantalla |
+| `--brillo-menos <pantalla>` | Bajar brillo 5 % en una pantalla |
+| `--todo-el-brillo-mas` | Subir brillo 5 % en todas las pantallas |
+| `--todo-el-brillo-menos` | Bajar brillo 5 % en todas las pantallas |
 | `--set-dimming <pantalla> <0..1>` | Ajustar atenuación de una pantalla |
 | `--set-all-dimming <0..1>` | Ajustar atenuación de todas las pantallas |
 | `--toggle-blackout <pantalla>` | Alternar pantalla en negro |
@@ -126,6 +132,15 @@ La `<pantalla>` puede ser el nombre detectado (p. ej. `PHL 243V7`) o su ID numé
 
 # Subir brillo al 80% en todas las pantallas
 /Applications/Display+.app/Contents/MacOS/DisplayPlus --set-all-brightness 0.8
+
+# Bajar brillo 5% en una pantalla específica
+/Applications/Display+.app/Contents/MacOS/DisplayPlus --brillo-menos "PHL 243V7"
+
+# Bajar brillo 5% en todas las pantallas
+/Applications/Display+.app/Contents/MacOS/DisplayPlus --todo-el-brillo-menos
+
+# Subir brillo 5% en todas las pantallas
+/Applications/Display+.app/Contents/MacOS/DisplayPlus --todo-el-brillo-mas
 
 # Asignar una pantalla como principal
 /Applications/Display+.app/Contents/MacOS/DisplayPlus --set-as-main 44

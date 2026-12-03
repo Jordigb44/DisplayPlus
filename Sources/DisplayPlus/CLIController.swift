@@ -75,6 +75,71 @@ final class CLIController {
             print("Atenuación de todas las pantallas establecida a \(Int(value * 100))%")
             return true
 
+        case "--ajustar-brillo":
+            guard args.count >= 2,
+                  let delta = Double(args[1]),
+                  let display = findDisplay(by: args[0]) else {
+                print("Uso: DisplayPlus --ajustar-brillo <pantalla|id> <-0.05|0.05|...>")
+                print("  Ejemplo: --ajustar-brillo \"PHL 243V7\" -0.05   (bajar 5 %)")
+                return true
+            }
+            let next = max(0, min(1, display.brightness + delta))
+            DisplayManager.shared.setBrightness(display, next)
+            print("Brillo de \(display.displayName): \(Int(next * 100))% (ajustó \(Int(delta * 100)) %)")
+            return true
+
+        case "--ajustar-todo-el-brillo":
+            guard args.count >= 1,
+                  let delta = Double(args[0]) else {
+                print("Uso: DisplayPlus --ajustar-todo-el-brillo <-0.05|0.05|...>")
+                print("  Ejemplo: --ajustar-todo-el-brillo -0.05   (bajar 5 % en todas)")
+                return true
+            }
+            for display in DisplayManager.shared.displays {
+                let next = max(0, min(1, display.brightness + delta))
+                DisplayManager.shared.setBrightness(display, next)
+            }
+            print("Brillo de todas las pantallas ajustó \(Int(delta * 100)) %")
+            return true
+
+        case "--brillo-mas":
+            guard args.count >= 1,
+                  let display = findDisplay(by: args[0]) else {
+                print("Uso: DisplayPlus --brillo-mas <pantalla|id>")
+                return true
+            }
+            let next = max(0, min(1, display.brightness + 0.05))
+            DisplayManager.shared.setBrightness(display, next)
+            print("Brillo de \(display.displayName): \(Int(next * 100))% (subió 5 %)")
+            return true
+
+        case "--brillo-menos":
+            guard args.count >= 1,
+                  let display = findDisplay(by: args[0]) else {
+                print("Uso: DisplayPlus --brillo-menos <pantalla|id>")
+                return true
+            }
+            let next = max(0, min(1, display.brightness - 0.05))
+            DisplayManager.shared.setBrightness(display, next)
+            print("Brillo de \(display.displayName): \(Int(next * 100))% (bajó 5 %)")
+            return true
+
+        case "--todo-el-brillo-mas":
+            for display in DisplayManager.shared.displays {
+                let next = max(0, min(1, display.brightness + 0.05))
+                DisplayManager.shared.setBrightness(display, next)
+            }
+            print("Brillo de todas las pantallas subió 5 %")
+            return true
+
+        case "--todo-el-brillo-menos":
+            for display in DisplayManager.shared.displays {
+                let next = max(0, min(1, display.brightness - 0.05))
+                DisplayManager.shared.setBrightness(display, next)
+            }
+            print("Brillo de todas las pantallas bajó 5 %")
+            return true
+
         case "--toggle-blackout":
             guard args.count >= 1,
                   let display = findDisplay(by: args[0]) else {
@@ -138,9 +203,15 @@ final class CLIController {
           --status, -s                    Mostrar estado de las pantallas
           --list-displays, -l             Listar pantallas detectadas
           --set-brightness <pantalla> <0..1>   Ajustar brillo de una pantalla
-          --set-all-brightness <0..1>     Ajustar brillo de todas las pantallas
+          --set-all-brightness <0..1>          Ajustar brillo de todas las pantallas
+          --ajustar-brillo <pantalla> <delta>  Ajustar brillo relativo (p. ej. -0.05)
+          --ajustar-todo-el-brillo <delta>     Ajustar brillo relativo en todas
+          --brillo-mas <pantalla>              Subir brillo 5 % en una pantalla
+          --brillo-menos <pantalla>            Bajar brillo 5 % en una pantalla
+          --todo-el-brillo-mas                 Subir brillo 5 % en todas las pantallas
+          --todo-el-brillo-menos               Bajar brillo 5 % en todas las pantallas
           --set-dimming <pantalla> <0..1>      Ajustar atenuación de una pantalla
-          --set-all-dimming <0..1>      Ajustar atenuación de todas las pantallas
+          --set-all-dimming <0..1>             Ajustar atenuación de todas las pantallas
           --toggle-blackout <pantalla>         Alternar pantalla en negro
           --set-all-blackout <true|false>      Todas las pantallas en negro
           --set-as-main <pantalla>             Asignar pantalla principal
