@@ -12,7 +12,8 @@ enum DisplayPlusApp {
     static func main() {
         // If a CLI command was provided, run it and exit without showing the UI.
         if CLIController.shared.run(arguments: CommandLine.arguments) {
-            return
+            // Terminate immediately so no GUI window or menu-bar icon appears.
+            exit(0)
         }
 
         let application = NSApplication.shared

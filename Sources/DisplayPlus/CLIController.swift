@@ -12,8 +12,9 @@ final class CLIController {
 
     private init() {}
 
-    /// Ejecuta el comando CLI indicado por los argumentos. Devuelve `true` si
-    /// se reconoció y ejecutó un comando (la app debe terminar tras ello).
+    /// Ejecuta el comando CLI indicado por los argumentos.
+    /// Devuelve `true` si se reconoció y ejecutó un comando (la app debe
+    /// terminar tras ello), `false` si no hay argumentos de CLI.
     func run(arguments: [String]) -> Bool {
         guard arguments.count > 1 else { return false }
 
@@ -21,108 +22,74 @@ final class CLIController {
         let args = Array(arguments.dropFirst(2))
 
         switch command {
+        // MARK: - Información
         case "--help", "-h":
             printHelp()
-            return true
 
         case "--status", "-s":
             printStatus()
-            return true
 
         case "--list-displays", "-l":
             printDisplays()
-            return true
 
+        // MARK: - Brillo
         case "--set-brightness":
-            guard args.count >= 2,
-                  let value = Double(args[1]),
-                  let display = findDisplay(by: args[0]) else {
+            if args.count >= 2,
+               let value = Double(args[1]),
+               let display = findDisplay(by: args[0]) {
+                DisplayManager.shared.setBrightness(display, value)
+                print("Brillo de \(display.displayName) establecido a \(Int(value * 100))%")
+            } else {
                 print("Uso: DisplayPlus --set-brightness <pantalla|id> <0..1>")
-                return true
             }
-            DisplayManager.shared.setBrightness(display, value)
-            print("Brillo de \(display.displayName) establecido a \(Int(value * 100))%")
-            return true
 
         case "--set-all-brightness":
-            guard args.count >= 1,
-                  let value = Double(args[0]) else {
+            if args.count >= 1, let value = Double(args[0]) {
+                DisplayManager.shared.setAllBrightness(value)
+                print("Brillo de todas las pantallas establecido a \(Int(value * 100))%")
+            } else {
                 print("Uso: DisplayPlus --set-all-brightness <0..1>")
-                return true
             }
-            DisplayManager.shared.setAllBrightness(value)
-            print("Brillo de todas las pantallas establecido a \(Int(value * 100))%")
-            return true
-
-        case "--set-dimming":
-            guard args.count >= 2,
-                  let value = Double(args[1]),
-                  let display = findDisplay(by: args[0]) else {
-                print("Uso: DisplayPlus --set-dimming <pantalla|id> <0..1>")
-                return true
-            }
-            DisplayManager.shared.setDimming(display, value)
-            print("Atenuación de \(display.displayName) establecida a \(Int(value * 100))%")
-            return true
-
-        case "--set-all-dimming":
-            guard args.count >= 1,
-                  let value = Double(args[0]) else {
-                print("Uso: DisplayPlus --set-all-dimming <0..1>")
-                return true
-            }
-            DisplayManager.shared.setAllDimming(value)
-            print("Atenuación de todas las pantallas establecida a \(Int(value * 100))%")
-            return true
 
         case "--ajustar-brillo":
-            guard args.count >= 2,
-                  let delta = Double(args[1]),
-                  let display = findDisplay(by: args[0]) else {
-                print("Uso: DisplayPlus --ajustar-brillo <pantalla|id> <-0.05|0.05|...>")
-                print("  Ejemplo: --ajustar-brillo \"PHL 243V7\" -0.05   (bajar 5 %)")
-                return true
-            }
-            let next = max(0, min(1, display.brightness + delta))
-            DisplayManager.shared.setBrightness(display, next)
-            print("Brillo de \(display.displayName): \(Int(next * 100))% (ajustó \(Int(delta * 100)) %)")
-            return true
-
-        case "--ajustar-todo-el-brillo":
-            guard args.count >= 1,
-                  let delta = Double(args[0]) else {
-                print("Uso: DisplayPlus --ajustar-todo-el-brillo <-0.05|0.05|...>")
-                print("  Ejemplo: --ajustar-todo-el-brillo -0.05   (bajar 5 % en todas)")
-                return true
-            }
-            for display in DisplayManager.shared.displays {
+            if args.count >= 2,
+               let delta = Double(args[1]),
+               let display = findDisplay(by: args[0]) {
                 let next = max(0, min(1, display.brightness + delta))
                 DisplayManager.shared.setBrightness(display, next)
+                print("Brillo de \(display.displayName): \(Int(next * 100))% (ajustó \(Int(delta * 100)) %)")
+            } else {
+                print("Uso: DisplayPlus --ajustar-brillo <pantalla|id> <-0.05|0.05|...>")
             }
-            print("Brillo de todas las pantallas ajustó \(Int(delta * 100)) %")
-            return true
+
+        case "--ajustar-todo-el-brillo":
+            if args.count >= 1, let delta = Double(args[0]) {
+                for display in DisplayManager.shared.displays {
+                    let next = max(0, min(1, display.brightness + delta))
+                    DisplayManager.shared.setBrightness(display, next)
+                }
+                print("Brillo de todas las pantallas ajustó \(Int(delta * 100)) %")
+            } else {
+                print("Uso: DisplayPlus --ajustar-todo-el-brillo <-0.05|0.05|...>")
+            }
 
         case "--brillo-mas":
-            guard args.count >= 1,
-                  let display = findDisplay(by: args[0]) else {
+            if args.count >= 1, let display = findDisplay(by: args[0]) {
+                let next = max(0, min(1, display.brightness + 0.05))
+                DisplayManager.shared.setBrightness(display, next)
+                print("Brillo de \(display.displayName): \(Int(next * 100))% (subió 5 %)")
+            } else {
                 print("Uso: DisplayPlus --brillo-mas <pantalla|id>")
-                return true
             }
-            let next = max(0, min(1, display.brightness + 0.05))
-            DisplayManager.shared.setBrightness(display, next)
-            print("Brillo de \(display.displayName): \(Int(next * 100))% (subió 5 %)")
-            return true
 
         case "--brillo-menos":
-            guard args.count >= 1,
-                  let display = findDisplay(by: args[0]) else {
+            if args.count >= 1, let display = findDisplay(by: args[0]) {
+                let next = max(0, min(1, display.brightness - 0.05))
+                DisplayManager.shared.setBrightness(display, next)
+                print("Brillo de \(display.displayName): \(Int(next * 100))% (bajó 5 %)")
+            } else {
                 print("Uso: DisplayPlus --brillo-menos <pantalla|id>")
-                return true
             }
-            let next = max(0, min(1, display.brightness - 0.05))
-            DisplayManager.shared.setBrightness(display, next)
-            print("Brillo de \(display.displayName): \(Int(next * 100))% (bajó 5 %)")
-            return true
 
         case "--todo-el-brillo-mas":
             for display in DisplayManager.shared.displays {
@@ -130,7 +97,6 @@ final class CLIController {
                 DisplayManager.shared.setBrightness(display, next)
             }
             print("Brillo de todas las pantallas subió 5 %")
-            return true
 
         case "--todo-el-brillo-menos":
             for display in DisplayManager.shared.displays {
@@ -138,57 +104,73 @@ final class CLIController {
                 DisplayManager.shared.setBrightness(display, next)
             }
             print("Brillo de todas las pantallas bajó 5 %")
-            return true
 
-        case "--toggle-blackout":
-            guard args.count >= 1,
-                  let display = findDisplay(by: args[0]) else {
-                print("Uso: DisplayPlus --toggle-blackout <pantalla|id>")
-                return true
+        // MARK: - Dimming
+        case "--set-dimming":
+            if args.count >= 2,
+               let value = Double(args[1]),
+               let display = findDisplay(by: args[0]) {
+                DisplayManager.shared.setDimming(display, value)
+                print("Atenuación de \(display.displayName) establecida a \(Int(value * 100))%")
+            } else {
+                print("Uso: DisplayPlus --set-dimming <pantalla|id> <0..1>")
             }
-            DisplayManager.shared.toggleBlackout(display)
-            print("Pantalla en negro de \(display.displayName): \(display.blackout)")
-            return true
+
+        case "--set-all-dimming":
+            if args.count >= 1, let value = Double(args[0]) {
+                DisplayManager.shared.setAllDimming(value)
+                print("Atenuación de todas las pantallas establecida a \(Int(value * 100))%")
+            } else {
+                print("Uso: DisplayPlus --set-all-dimming <0..1>")
+            }
+
+        // MARK: - Pantalla en negro
+        case "--toggle-blackout":
+            if args.count >= 1, let display = findDisplay(by: args[0]) {
+                DisplayManager.shared.toggleBlackout(display)
+                print("Pantalla en negro de \(display.displayName): \(display.blackout)")
+            } else {
+                print("Uso: DisplayPlus --toggle-blackout <pantalla|id>")
+            }
 
         case "--set-all-blackout":
-            guard args.count >= 1,
-                  let enabled = Bool(args[0]) else {
+            if args.count >= 1,
+               let enabled = Bool(args[0]) {
+                DisplayManager.shared.setAllBlackout(enabled)
+                print("Todas las pantallas en negro: \(enabled)")
+            } else {
                 print("Uso: DisplayPlus --set-all-blackout <true|false>")
-                return true
             }
-            DisplayManager.shared.setAllBlackout(enabled)
-            print("Todas las pantallas en negro: \(enabled)")
-            return true
 
+        // MARK: - Pantalla principal
         case "--set-as-main":
-            guard args.count >= 1,
-                  let display = findDisplay(by: args[0]) else {
+            if args.count >= 1, let display = findDisplay(by: args[0]) {
+                DisplayManager.shared.setAsMain(display)
+                print("\(display.displayName) asignada como pantalla principal")
+            } else {
                 print("Uso: DisplayPlus --set-as-main <pantalla|id>")
-                return true
             }
-            DisplayManager.shared.setAsMain(display)
-            print("\(display.displayName) asignada como pantalla principal")
-            return true
 
+        // MARK: - Sistema
         case "--refresh":
             DisplayManager.shared.refresh()
             print("Pantallas refrescadas")
-            return true
 
         case "--sleep":
             DisplayManager.shared.sleepDisplays()
             print("Pantallas durmiendo")
-            return true
 
         case "--diagnostics":
             print(DisplayManager.shared.diagnosticsText())
-            return true
 
         default:
             print("Comando desconocido: \(command)")
             print("Usa 'DisplayPlus --help' para ver los comandos disponibles.")
-            return true
         }
+
+        // Terminar el proceso inmediatamente para que no se abra la UI.
+        exit(0)
+        return true
     }
 
     // MARK: - Ayuda
