@@ -401,6 +401,20 @@ final class DisplayManager: ObservableObject {
         }
     }
 
+    /// Ajusta el brillo de todas las pantallas de forma relativa.
+    /// Con el control sincronizado activo todas parten del mismo valor;
+    /// con el control independiente cada pantalla conserva su diferencia.
+    func adjustAllBrightness(by delta: Double) {
+        if settings.syncBrightness {
+            let base = displays.first?.brightness ?? 1
+            setAllBrightness(max(0, min(1, base + delta)))
+        } else {
+            for display in displays {
+                applyBrightness(display, max(0, min(1, display.brightness + delta)))
+            }
+        }
+    }
+
     private func applyBrightness(_ display: DisplayState, _ value: Double) {
         let clamped = min(1, max(0, value))
         display.brightness = clamped

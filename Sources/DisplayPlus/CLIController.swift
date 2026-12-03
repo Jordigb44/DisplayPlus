@@ -230,10 +230,8 @@ final class CLIController {
                 manager.setBrightness(display, max(0, min(1, display.brightness + delta)))
             }
         case "ajustar_todo_el_brillo":
-            if let delta = payload["delta"] as? Double,
-               let reference = manager.displays.first {
-                let target = max(0, min(1, reference.brightness + delta))
-                manager.setAllBrightness(target)
+            if let delta = payload["delta"] as? Double {
+                manager.adjustAllBrightness(by: delta)
             }
         case "brillo_mas":
             if let id = payload["displayID"] as? Int,
@@ -246,15 +244,9 @@ final class CLIController {
                 manager.setBrightness(display, max(0, min(1, display.brightness - 0.05)))
             }
         case "todo_el_brillo_mas":
-            if let reference = manager.displays.first {
-                let target = max(0, min(1, reference.brightness + 0.05))
-                manager.setAllBrightness(target)
-            }
+            manager.adjustAllBrightness(by: 0.05)
         case "todo_el_brillo_menos":
-            if let reference = manager.displays.first {
-                let target = max(0, min(1, reference.brightness - 0.05))
-                manager.setAllBrightness(target)
-            }
+            manager.adjustAllBrightness(by: -0.05)
         case "set_dimming":
             if let id = payload["displayID"] as? Int,
                let value = payload["value"] as? Double,
