@@ -89,6 +89,28 @@ final class DisplayManager: ObservableObject {
 
     // MARK: - Display list
 
+    /// Clave estable de pantalla. La comparten el gestor, las sesiones y el
+    /// CLI para resolver nombres sin crear un `DisplayManager` completo.
+    nonisolated static func displayKey(vendor: UInt32,
+                                       model: UInt32,
+                                       serial: UInt32,
+                                       isBuiltIn: Bool,
+                                       index: Int,
+                                       seenKeys: inout Set<String>) -> String {
+        var baseKey = "\(vendor)-\(model)-\(serial)-\(isBuiltIn ? "b" : "e")"
+        if seenKeys.contains(baseKey) {
+            baseKey += "-\(index)"
+        }
+        var uniqueKey = baseKey
+        var suffix = 2
+        while seenKeys.contains(uniqueKey) {
+            uniqueKey = "\(baseKey)-\(suffix)"
+            suffix += 1
+        }
+        seenKeys.insert(uniqueKey)
+        return uniqueKey
+    }
+
     func refresh() {
         rebuildStates()
         if settings.ddcEnabled {
@@ -121,17 +143,14 @@ final class DisplayManager: ObservableObject {
             let model = CGDisplayModelNumber(displayID)
             let serial = CGDisplaySerialNumber(displayID)
 
-            var baseKey = "\(vendor)-\(model)-\(serial)-\(isBuiltIn ? "b" : "e")"
-            if seenKeys.contains(baseKey) {
-                baseKey += "-\(index)"
-            }
-            var uniqueKey = baseKey
-            var suffix = 2
-            while seenKeys.contains(uniqueKey) {
-                uniqueKey = "\(baseKey)-\(suffix)"
-                suffix += 1
-            }
-            seenKeys.insert(uniqueKey)
+            let uniqueKey = Self.displayKey(
+                vendor: vendor,
+                model: model,
+                serial: serial,
+                isBuiltIn: isBuiltIn,
+                index: index,
+                seenKeys: &seenKeys
+            )
 
             var modes = DisplayModes.all(for: displayID)
             let currentMode = DisplayModes.current(for: displayID)
@@ -208,6 +227,7 @@ final class DisplayManager: ObservableObject {
         }
 
         displays = newStates
+        CLIController.writeDisplaysCache(newStates)
         lastRefresh = Date()
         applySoftware()
         GammaController.shared.refresh(with: newStates)
@@ -383,6 +403,7 @@ final class DisplayManager: ObservableObject {
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         display.customName = trimmed.isEmpty ? nil : trimmed
         AppSettings.shared.setCustomName(display.customName, forKey: display.key)
+        CLIController.writeDisplaysCache(displays)
         if display.customName != nil {
             HotKeyHUD.shared.flash(caption: "\(display.displayName) renombrada", icon: "pencil")
         }

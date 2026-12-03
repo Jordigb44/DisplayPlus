@@ -103,12 +103,12 @@ Display+ se puede controlar completamente desde la terminal sin abrir la interfa
 | `--list-displays`, `-l` | Listar pantallas detectadas con su ID |
 | `--set-brightness <pantalla> <0..1>` | Ajustar brillo de una pantalla |
 | `--set-all-brightness <0..1>` | Ajustar brillo de todas las pantallas |
-| `--ajustar-brillo <pantalla> <delta>` | Ajustar brillo relativo (p. ej. `-0.05`) |
+| `--ajustar-brillo <pantalla> <delta>` | Ajustar brillo relativo (p. ej. `-0.10`) |
 | `--ajustar-todo-el-brillo <delta>` | Ajustar brillo relativo en todas |
-| `--brillo-mas <pantalla>` | Subir brillo 5 % en una pantalla |
-| `--brillo-menos <pantalla>` | Bajar brillo 5 % en una pantalla |
-| `--todo-el-brillo-mas` | Subir brillo 5 % en todas las pantallas |
-| `--todo-el-brillo-menos` | Bajar brillo 5 % en todas las pantallas |
+| `--brillo-mas <pantalla>` | Subir brillo 10 % en una pantalla |
+| `--brillo-menos <pantalla>` | Bajar brillo 10 % en una pantalla |
+| `--todo-el-brillo-mas` | Subir brillo 10 % en todas las pantallas |
+| `--todo-el-brillo-menos` | Bajar brillo 10 % en todas las pantallas |
 | `--set-dimming <pantalla> <0..1>` | Ajustar atenuación de una pantalla |
 | `--set-all-dimming <0..1>` | Ajustar atenuación de todas las pantallas |
 | `--toggle-blackout <pantalla>` | Alternar pantalla en negro |
@@ -120,6 +120,10 @@ Display+ se puede controlar completamente desde la terminal sin abrir la interfa
 | `--help`, `-h` | Mostrar esta ayuda |
 
 La `<pantalla>` puede ser el nombre detectado (p. ej. `PHL 243V7`) o su ID numérico de CoreGraphics (p. ej. `44`).
+
+Los comandos que cambian el brillo muestran durante 2 segundos un OSD con el nivel actual, centrado en la parte inferior de la pantalla y por encima del Dock.
+
+Con Display+ abierta, los comandos se aplican en milisegundos. Si ejecutas varios seguidos, se encolan y se aplican todos en orden (no se pierde ninguno).
 
 ### Ejemplos
 
@@ -133,13 +137,13 @@ La `<pantalla>` puede ser el nombre detectado (p. ej. `PHL 243V7`) o su ID numé
 # Subir brillo al 80% en todas las pantallas
 /Applications/Display+.app/Contents/MacOS/DisplayPlus --set-all-brightness 0.8
 
-# Bajar brillo 5% en una pantalla específica
+# Bajar brillo 10% en una pantalla específica
 /Applications/Display+.app/Contents/MacOS/DisplayPlus --brillo-menos "PHL 243V7"
 
-# Bajar brillo 5% en todas las pantallas
+# Bajar brillo 10% en todas las pantallas
 /Applications/Display+.app/Contents/MacOS/DisplayPlus --todo-el-brillo-menos
 
-# Subir brillo 5% en todas las pantallas
+# Subir brillo 10% en todas las pantallas
 /Applications/Display+.app/Contents/MacOS/DisplayPlus --todo-el-brillo-mas
 
 # Asignar una pantalla como principal
@@ -153,6 +157,7 @@ La `<pantalla>` puede ser el nombre detectado (p. ej. `PHL 243V7`) o su ID numé
 
 - **Ajustes** con pestañas: General, DDC/CI, Atajos, Presets, Diagnóstico.
 - **Atajos globales** personalizables (subir/bajar brillo, atenuar, temperatura, negro, presets…).
+- **Mantén pulsado** el atajo de subir/bajar brillo para ajustarlo de forma continua. También funciona con botones de OpenLogi configurados como `HoldShortcut`.
 - **Control unificado** de todas las pantallas activado por defecto.
 
 ---

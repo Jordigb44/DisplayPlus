@@ -252,20 +252,30 @@ final class HotKeyManager {
     private(set) var isInstalled = false
 
     var onAction: ((Action) -> Void)?
+    /// Se llama al soltar la combinación. Permite acciones de mantener pulsado
+    /// (por ejemplo, la rampa continua de brillo).
+    var onRelease: ((Action) -> Void)?
 
     @discardableResult
     func install(bindings: [Action: HotKeyCombo]) -> [String] {
         uninstall()
 
-        var eventType = EventTypeSpec(
-            eventClass: OSType(kEventClassKeyboard),
-            eventKind: UInt32(kEventHotKeyPressed)
-        )
+        var eventTypes = [
+            EventTypeSpec(
+                eventClass: OSType(kEventClassKeyboard),
+                eventKind: UInt32(kEventHotKeyPressed)
+            ),
+            EventTypeSpec(
+                eventClass: OSType(kEventClassKeyboard),
+                eventKind: UInt32(kEventHotKeyReleased)
+            )
+        ]
 
         let status = InstallEventHandler(
             GetApplicationEventTarget(),
             { _, event, _ -> OSStatus in
                 guard let event else { return noErr }
+                let kind = GetEventKind(event)
                 var hotKeyID = EventHotKeyID()
                 let result = GetEventParameter(
                     event,
@@ -279,13 +289,17 @@ final class HotKeyManager {
                 if result == noErr,
                    let action = Action(rawValue: hotKeyID.id) {
                     DispatchQueue.main.async {
-                        HotKeyManager.shared.onAction?(action)
+                        if kind == UInt32(kEventHotKeyReleased) {
+                            HotKeyManager.shared.onRelease?(action)
+                        } else {
+                            HotKeyManager.shared.onAction?(action)
+                        }
                     }
                 }
                 return noErr
             },
-            1,
-            &eventType,
+            eventTypes.count,
+            &eventTypes,
             nil,
             &handlerRef
         )

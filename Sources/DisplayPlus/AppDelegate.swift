@@ -13,6 +13,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cancellables = Set<AnyCancellable>()
     private var hotKeysSuspended = false
 
+    // Rampa de brillo al mantener pulsado el atajo (o el botón de OpenLogi).
+    private var brightnessHoldAction: HotKeyManager.Action?
+    private var brightnessHoldDisplay: DisplayState?
+    private var brightnessHoldTimer: Timer?
+    private var brightnessHoldStartedAt: Date?
+
+    private static let brightnessHoldInitialDelay: TimeInterval = 0.4
+    private static let brightnessHoldRepeatInterval: TimeInterval = 0.1
+    private static let brightnessHoldStep = 0.05
+    private static let brightnessHoldMaxDuration: TimeInterval = 10
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         Self.shared = self
         NSApp.setActivationPolicy(AppSettings.shared.showDockIcon ? .regular : .accessory)
@@ -22,6 +33,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotKeyManager.shared.onAction = { [weak self] action in
             Task { @MainActor in
                 self?.handleHotKey(action)
+            }
+        }
+        HotKeyManager.shared.onRelease = { [weak self] action in
+            Task { @MainActor in
+                if action == .brightnessUp || action == .brightnessDown {
+                    self?.endBrightnessHold()
+                }
             }
         }
         reloadHotKeys()
@@ -101,14 +119,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         // Timer para comprobar comandos CLI escritos en archivo (comunicación entre procesos)
-        cliCheckTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+        cliCheckTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
             Task {
-                await self.checkCLICommandFile()
+                await self.checkCLICommands()
             }
         }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        endBrightnessHold()
         SessionStore.shared.flush()
         GammaController.shared.restoreAll()
         DimController.shared.tearDown()
@@ -216,6 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Hotkeys
 
     func reloadHotKeys() {
+        endBrightnessHold()
         guard !hotKeysSuspended else { return }
 
         guard AppSettings.shared.hotkeysEnabled else {
@@ -238,6 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func suspendHotKeys() {
         hotKeysSuspended = true
+        endBrightnessHold()
         HotKeyManager.shared.uninstall()
     }
 
@@ -256,10 +277,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let display = manager.displayUnderMouse()
 
         switch action {
-        case .brightnessUp:
-            manager.adjustBrightness(by: 0.05, display: display)
-        case .brightnessDown:
-            manager.adjustBrightness(by: -0.05, display: display)
+        case .brightnessUp, .brightnessDown:
+            // Gestionado por la rampa: un toque da un paso y mantener pulsado
+            // sigue bajando o subiendo el brillo hasta soltar.
+            beginBrightnessHold(action, display: display)
         case .resetBrightness:
             if let display {
                 manager.setBrightness(display, 1)
@@ -341,6 +362,79 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         default:
             break
         }
+    }
+
+    // MARK: - Rampa de brillo al mantener pulsado
+
+    private func beginBrightnessHold(_ action: HotKeyManager.Action,
+                                     display: DisplayState?) {
+        guard brightnessHoldAction == nil else { return }
+
+        let manager = DisplayManager.shared
+        let target = display ?? manager.displayUnderMouse() ?? manager.displays.first
+        brightnessHoldAction = action
+        brightnessHoldDisplay = target
+        brightnessHoldStartedAt = Date()
+
+        // Primer paso inmediato, del mismo tamaño que el CLI (10 %).
+        applyBrightnessStep(action == .brightnessUp
+                            ? CLIController.brightnessStep
+                            : -CLIController.brightnessStep)
+
+        let delay = Timer(timeInterval: Self.brightnessHoldInitialDelay,
+                          repeats: false) { [weak self] _ in
+            Task { @MainActor in
+                self?.startBrightnessRepeatTimer()
+            }
+        }
+        RunLoop.main.add(delay, forMode: .common)
+        brightnessHoldTimer = delay
+    }
+
+    private func startBrightnessRepeatTimer() {
+        guard brightnessHoldAction != nil else { return }
+
+        let timer = Timer(timeInterval: Self.brightnessHoldRepeatInterval,
+                          repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.repeatBrightnessHoldStep()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        brightnessHoldTimer = timer
+    }
+
+    private func repeatBrightnessHoldStep() {
+        guard let action = brightnessHoldAction else {
+            endBrightnessHold()
+            return
+        }
+        if let started = brightnessHoldStartedAt,
+           Date().timeIntervalSince(started) > Self.brightnessHoldMaxDuration {
+            endBrightnessHold()
+            return
+        }
+        applyBrightnessStep(action == .brightnessUp
+                            ? Self.brightnessHoldStep
+                            : -Self.brightnessHoldStep)
+    }
+
+    private func applyBrightnessStep(_ delta: Double) {
+        guard let display = brightnessHoldDisplay else { return }
+
+        let next = min(1, max(0, display.brightness + delta))
+        guard next != display.brightness else { return }
+
+        DisplayManager.shared.setBrightness(display, next)
+        HotKeyHUD.shared.showBrightness(display: display)
+    }
+
+    private func endBrightnessHold() {
+        brightnessHoldTimer?.invalidate()
+        brightnessHoldTimer = nil
+        brightnessHoldAction = nil
+        brightnessHoldDisplay = nil
+        brightnessHoldStartedAt = nil
     }
 
     private func applyPreset(at index: Int) {
@@ -604,16 +698,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - CLI command handling (comunicación entre procesos)
 
     @MainActor
-    private func checkCLICommandFile() {
-        let fileURL = URL(fileURLWithPath: "/tmp/DisplayPlusCLICommand.json")
-        guard FileManager.default.fileExists(atPath: fileURL.path),
-              let data = try? Data(contentsOf: fileURL),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let command = json["command"] as? String else {
-            return
+    private func checkCLICommands() {
+        let fileManager = FileManager.default
+        let directory = URL(fileURLWithPath: "/tmp/DisplayPlusCLICommands", isDirectory: true)
+
+        if let files = try? fileManager.contentsOfDirectory(at: directory,
+                                                            includingPropertiesForKeys: nil) {
+            // El nombre empieza por la marca de tiempo en nanosegundos: orden natural.
+            let pending = files
+                .filter { $0.pathExtension == "json" }
+                .sorted { $0.lastPathComponent < $1.lastPathComponent }
+
+            for file in pending {
+                guard let data = try? Data(contentsOf: file),
+                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let command = json["command"] as? String else {
+                    try? fileManager.removeItem(at: file)
+                    continue
+                }
+                // Descartar comandos muy antiguos (p. ej. si la app se cerró
+                // justo después de encolar uno).
+                if let createdAt = json["createdAt"] as? Double,
+                   Date().timeIntervalSince1970 - createdAt > 10 {
+                    try? fileManager.removeItem(at: file)
+                    continue
+                }
+                try? fileManager.removeItem(at: file)
+                handleCLICommand(command, userInfo: json)
+            }
         }
-        try? FileManager.default.removeItem(at: fileURL)
-        handleCLICommand(command, userInfo: json)
+
+        // Compatibilidad con el archivo único de versiones anteriores.
+        let legacyFile = URL(fileURLWithPath: "/tmp/DisplayPlusCLICommand.json")
+        if fileManager.fileExists(atPath: legacyFile.path),
+           let data = try? Data(contentsOf: legacyFile),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let command = json["command"] as? String {
+            try? fileManager.removeItem(at: legacyFile)
+            handleCLICommand(command, userInfo: json)
+        }
     }
 
     @MainActor
@@ -624,45 +747,78 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             manager.displays.first { $0.id == CGDirectDisplayID(id) }
         }
 
+        /// Acepta tanto un `displayID` numérico como el identificador escrito
+        /// por el usuario (nombre o ID), que el CLI envía sin resolver.
+        func displayFromPayload(_ payload: [String: Any]) -> DisplayState? {
+            if let id = payload["displayID"] as? Int,
+               let display = displayByID(id) {
+                return display
+            }
+            guard let identifier = payload["displayIdentifier"] as? String else {
+                return nil
+            }
+            if let id = UInt32(identifier), let display = displayByID(Int(id)) {
+                return display
+            }
+            return manager.displays.first {
+                $0.displayName.localizedCaseInsensitiveCompare(identifier) == .orderedSame
+            } ?? manager.displays.first {
+                $0.displayName.localizedCaseInsensitiveContains(identifier)
+            }
+        }
+
+        func showBrightnessHUD(for display: DisplayState) {
+            HotKeyHUD.shared.showBrightness(display: display)
+        }
+
+        func showAllBrightnessHUD() {
+            if let display = manager.displays.first(where: { $0.isMain }) ?? manager.displays.first {
+                showBrightnessHUD(for: display)
+            }
+        }
+
         switch command {
         case "set_brightness":
-            if let id = userInfo["displayID"] as? Int,
-               let value = userInfo["value"] as? Double,
-               let display = displayByID(id) {
+            if let value = userInfo["value"] as? Double,
+               let display = displayFromPayload(userInfo) {
                 manager.setBrightness(display, value)
+                showBrightnessHUD(for: display)
             }
         case "set_all_brightness":
             if let value = userInfo["value"] as? Double {
                 manager.setAllBrightness(value)
+                showAllBrightnessHUD()
             }
         case "ajustar_brillo":
-            if let id = userInfo["displayID"] as? Int,
-               let delta = userInfo["delta"] as? Double,
-               let display = displayByID(id) {
+            if let delta = userInfo["delta"] as? Double,
+               let display = displayFromPayload(userInfo) {
                 manager.setBrightness(display, max(0, min(1, display.brightness + delta)))
+                showBrightnessHUD(for: display)
             }
         case "ajustar_todo_el_brillo":
             if let delta = userInfo["delta"] as? Double {
                 manager.adjustAllBrightness(by: delta)
+                showAllBrightnessHUD()
             }
         case "brillo_mas":
-            if let id = userInfo["displayID"] as? Int,
-               let display = displayByID(id) {
-                manager.setBrightness(display, max(0, min(1, display.brightness + 0.05)))
+            if let display = displayFromPayload(userInfo) {
+                manager.setBrightness(display, max(0, min(1, display.brightness + CLIController.brightnessStep)))
+                showBrightnessHUD(for: display)
             }
         case "brillo_menos":
-            if let id = userInfo["displayID"] as? Int,
-               let display = displayByID(id) {
-                manager.setBrightness(display, max(0, min(1, display.brightness - 0.05)))
+            if let display = displayFromPayload(userInfo) {
+                manager.setBrightness(display, max(0, min(1, display.brightness - CLIController.brightnessStep)))
+                showBrightnessHUD(for: display)
             }
         case "todo_el_brillo_mas":
-            manager.adjustAllBrightness(by: 0.05)
+            manager.adjustAllBrightness(by: CLIController.brightnessStep)
+            showAllBrightnessHUD()
         case "todo_el_brillo_menos":
-            manager.adjustAllBrightness(by: -0.05)
+            manager.adjustAllBrightness(by: -CLIController.brightnessStep)
+            showAllBrightnessHUD()
         case "set_dimming":
-            if let id = userInfo["displayID"] as? Int,
-               let value = userInfo["value"] as? Double,
-               let display = displayByID(id) {
+            if let value = userInfo["value"] as? Double,
+               let display = displayFromPayload(userInfo) {
                 manager.setDimming(display, value)
             }
         case "set_all_dimming":
@@ -670,8 +826,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 manager.setAllDimming(value)
             }
         case "toggle_blackout":
-            if let id = userInfo["displayID"] as? Int,
-               let display = displayByID(id) {
+            if let display = displayFromPayload(userInfo) {
                 manager.toggleBlackout(display)
             }
         case "set_all_blackout":
@@ -679,8 +834,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 manager.setAllBlackout(enabled)
             }
         case "set_as_main":
-            if let id = userInfo["displayID"] as? Int,
-               let display = displayByID(id) {
+            if let display = displayFromPayload(userInfo) {
                 manager.setAsMain(display)
             }
         case "refresh":

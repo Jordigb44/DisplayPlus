@@ -374,6 +374,12 @@ struct SettingsView: View {
                     shortcutEditorRow(action)
                 }
 
+                if group == .brightness {
+                    Text("Mantén pulsado Subir o Bajar brillo para ajustarlo de forma continua sin repetir la combinación.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
                 if group == .presets {
                     Text("Los atajos de preset aplican el preset correspondiente según el orden de la lista.")
                         .font(.caption2)
