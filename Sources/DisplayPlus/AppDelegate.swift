@@ -613,15 +613,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         try? FileManager.default.removeItem(at: fileURL)
-        Task {
-            await self.handleCLICommand(command, userInfo: json)
-        }
+        handleCLICommand(command, userInfo: json)
     }
 
     @MainActor
     private func handleCLICommand(_ command: String, userInfo: [String: Any]) {
+        let manager = DisplayManager.shared
+
         func displayByID(_ id: Int) -> DisplayState? {
-            DisplayManager.shared.displays.first { $0.id == CGDirectDisplayID(id) }
+            manager.displays.first { $0.id == CGDirectDisplayID(id) }
         }
 
         switch command {
@@ -629,58 +629,74 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let id = userInfo["displayID"] as? Int,
                let value = userInfo["value"] as? Double,
                let display = displayByID(id) {
-                DisplayManager.shared.setBrightness(display, value)
+                manager.setBrightness(display, value)
             }
         case "set_all_brightness":
             if let value = userInfo["value"] as? Double {
-                DisplayManager.shared.setAllBrightness(value)
+                manager.setAllBrightness(value)
+            }
+        case "ajustar_brillo":
+            if let id = userInfo["displayID"] as? Int,
+               let delta = userInfo["delta"] as? Double,
+               let display = displayByID(id) {
+                manager.setBrightness(display, max(0, min(1, display.brightness + delta)))
+            }
+        case "ajustar_todo_el_brillo":
+            if let delta = userInfo["delta"] as? Double,
+               let reference = manager.displays.first {
+                // Calcular el destino una sola vez: con brillo sincronizado,
+                // aplicar pantalla por pantalla duplicaría el ajuste.
+                let target = max(0, min(1, reference.brightness + delta))
+                manager.setAllBrightness(target)
             }
         case "brillo_mas":
             if let id = userInfo["displayID"] as? Int,
                let display = displayByID(id) {
-                let next = max(0, min(1, display.brightness + 0.05))
-                DisplayManager.shared.setBrightness(display, next)
+                manager.setBrightness(display, max(0, min(1, display.brightness + 0.05)))
             }
         case "brillo_menos":
             if let id = userInfo["displayID"] as? Int,
                let display = displayByID(id) {
-                let next = max(0, min(1, display.brightness - 0.05))
-                DisplayManager.shared.setBrightness(display, next)
+                manager.setBrightness(display, max(0, min(1, display.brightness - 0.05)))
             }
         case "todo_el_brillo_mas":
-            for display in DisplayManager.shared.displays {
-                let next = max(0, min(1, display.brightness + 0.05))
-                DisplayManager.shared.setBrightness(display, next)
+            if let reference = manager.displays.first {
+                let target = max(0, min(1, reference.brightness + 0.05))
+                manager.setAllBrightness(target)
             }
         case "todo_el_brillo_menos":
-            for display in DisplayManager.shared.displays {
-                let next = max(0, min(1, display.brightness - 0.05))
-                DisplayManager.shared.setBrightness(display, next)
+            if let reference = manager.displays.first {
+                let target = max(0, min(1, reference.brightness - 0.05))
+                manager.setAllBrightness(target)
             }
         case "set_dimming":
             if let id = userInfo["displayID"] as? Int,
                let value = userInfo["value"] as? Double,
                let display = displayByID(id) {
-                DisplayManager.shared.setDimming(display, value)
+                manager.setDimming(display, value)
             }
         case "set_all_dimming":
             if let value = userInfo["value"] as? Double {
-                DisplayManager.shared.setAllDimming(value)
+                manager.setAllDimming(value)
             }
         case "toggle_blackout":
             if let id = userInfo["displayID"] as? Int,
                let display = displayByID(id) {
-                DisplayManager.shared.toggleBlackout(display)
+                manager.toggleBlackout(display)
             }
         case "set_all_blackout":
             if let enabled = userInfo["enabled"] as? Bool {
-                DisplayManager.shared.setAllBlackout(enabled)
+                manager.setAllBlackout(enabled)
             }
         case "set_as_main":
             if let id = userInfo["displayID"] as? Int,
                let display = displayByID(id) {
-                DisplayManager.shared.setAsMain(display)
+                manager.setAsMain(display)
             }
+        case "refresh":
+            manager.refresh()
+        case "sleep":
+            manager.sleepDisplays()
         default:
             break
         }
