@@ -83,6 +83,57 @@ Guía completa: [`docs/tutorial.md`](docs/tutorial.md).
 
 ---
 
+## 🖥️ Control por línea de comandos (CLI)
+
+Display+ se puede controlar completamente desde la terminal sin abrir la interfaz gráfica. Cuando se le pasan argumentos, la app ejecuta la acción y termina inmediatamente.
+
+```bash
+# Desde el bundle compilado
+./build/Display+.app/Contents/MacOS/DisplayPlus <comando> [argumentos]
+
+# Desde /Applications (tras instalar)
+/Applications/Display+.app/Contents/MacOS/DisplayPlus <comando> [argumentos]
+```
+
+### Comandos disponibles
+
+| Comando | Descripción |
+| --- | --- |
+| `--status`, `-s` | Mostrar estado de todas las pantallas |
+| `--list-displays`, `-l` | Listar pantallas detectadas con su ID |
+| `--set-brightness <pantalla> <0..1>` | Ajustar brillo de una pantalla |
+| `--set-all-brightness <0..1>` | Ajustar brillo de todas las pantallas |
+| `--set-dimming <pantalla> <0..1>` | Ajustar atenuación de una pantalla |
+| `--set-all-dimming <0..1>` | Ajustar atenuación de todas las pantallas |
+| `--toggle-blackout <pantalla>` | Alternar pantalla en negro |
+| `--set-all-blackout <true\|false>` | Todas las pantallas en negro |
+| `--set-as-main <pantalla>` | Asignar pantalla principal |
+| `--refresh` | Volver a detectar pantallas |
+| `--sleep` | Dormir pantallas |
+| `--diagnostics` | Mostrar diagnóstico completo |
+| `--help`, `-h` | Mostrar esta ayuda |
+
+La `<pantalla>` puede ser el nombre detectado (p. ej. `PHL 243V7`) o su ID numérico de CoreGraphics (p. ej. `44`).
+
+### Ejemplos
+
+```bash
+# Ver estado de todas las pantallas
+/Applications/Display+.app/Contents/MacOS/DisplayPlus --status
+
+# Bajar brillo a 50% en una pantalla específica
+/Applications/Display+.app/Contents/MacOS/DisplayPlus --set-brightness "PHL 243V7" 0.5
+
+# Subir brillo al 80% en todas las pantallas
+/Applications/Display+.app/Contents/MacOS/DisplayPlus --set-all-brightness 0.8
+
+# Asignar una pantalla como principal
+/Applications/Display+.app/Contents/MacOS/DisplayPlus --set-as-main 44
+
+# Dormir todas las pantallas
+/Applications/Display+.app/Contents/MacOS/DisplayPlus --sleep
+```
+
 ## ⚙️ Configuración
 
 - **Ajustes** con pestañas: General, DDC/CI, Atajos, Presets, Diagnóstico.
@@ -148,6 +199,7 @@ Sources/
     Persistence.swift    # Ajustes, sesión y presets
     HotKeyManager.swift  # Atajos Carbon y combinaciones personalizadas
     HotKeyHUD.swift      # HUD flotante de brillo
+    CLIController.swift  # Control por línea de comandos
     Views/               # Interfaz SwiftUI (incluye HotKeyRecorderSheet)
 docs/
   index.html            # Web del proyecto
